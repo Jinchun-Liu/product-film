@@ -1,0 +1,4 @@
+interface:
+  display_name: "Product Film 1.0 · 动画导演与素材库"
+  short_description: "从导演访谈和多方向选图到动态预演、正式制作与异步分段审片，也能检索和拆片入库"
+  default_prompt: "用 $product-film 给我的产品做一支短片，先聊清楚拍法，给我直接制作和先看视觉方向两种选择。"

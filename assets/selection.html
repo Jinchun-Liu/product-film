@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Product Film · 选片与审片</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f6f2;color:#18191c;font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif;--red:#a6071b}
+main{max-width:1680px;margin:auto;padding:24px 4vw 50px}header,.cap,footer{display:flex;align-items:center;gap:15px;flex-wrap:wrap}
+header{border-top:3px solid;padding:16px 0 22px}header strong{font:900 36px/1 Impact,sans-serif;letter-spacing:-1px}
+header small{font:600 12px monospace;letter-spacing:2px;color:var(--red)}h1{font-size:clamp(24px,3vw,40px);letter-spacing:-1px;margin:0 0 0 auto}
+section{display:grid;grid-template-columns:1fr 1fr;gap:22px}article{min-width:0;border-bottom:1px solid #aca9a1}
+article.selected{border-color:var(--red);box-shadow:0 2px var(--red)}button,select,textarea{font:inherit;color:inherit;border:1px solid #b5b4af;background:#fff;border-radius:3px;padding:7px 12px}
+button,select{cursor:pointer}button:hover,button:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.photo{display:block;width:100%;aspect-ratio:16/9;padding:0;background:#e9e7e2;cursor:zoom-in;border:none}
+img{width:100%;height:100%;object-fit:contain;display:block}.cap{padding:11px 0;gap:12px}.cap b{font:italic 30px Georgia;color:var(--red)}.cap span{font-weight:600;overflow-wrap:anywhere}
+.pick{margin-left:auto;font-size:14px}.selected .pick,#copy{background:var(--red);border-color:var(--red);color:white}
+#parts{display:flex;gap:16px;flex-wrap:wrap}label{display:block;font-weight:600;margin:19px 0 6px}
+select{display:block;margin-top:6px;max-width:100%}textarea{width:100%;resize:vertical;display:block}
+footer{padding-top:14px}#tip{color:#545354}#copy{margin-left:auto}#copy:disabled{opacity:.5;cursor:default}
+output{font-weight:600;color:var(--red)}#result{background:#efede7;border-color:transparent;min-height:94px}
+dialog{padding:0;width:96vw;max-width:none;border:0;background:#141414}dialog::backdrop{background:#010101cd}dialog img{height:90vh}dialog button{position:absolute;top:12px;right:12px}
+@media(max-width:700px){section{grid-template-columns:1fr}h1{width:100%;margin:0}#parts{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}select{width:100%}}
+</style></head>
+<body data-mode="select"><main>
+<header><strong>PF</strong><small>PRODUCT FILM &nbsp;/&nbsp; 1.0</small><h1><!--heading--></h1></header>
+<section><!--cards--></section>
+<div id="parts"></div>
+<label id="prompt" for="note">希望保留、删掉或调整的部分</label>
+<textarea id="note" rows="2"></textarea>
+<label for="result">给导演的反馈</label><textarea id="result" readonly rows="3"></textarea>
+<footer><span id="tip">点击图片放大。选择仅在当前页面有效，复制后粘贴到对话里。</span>
+<output id="state" aria-live="polite"></output><button id="copy">复制反馈</button></footer>
+</main><dialog id="zoom"><img alt=""><button id="close">关闭</button></dialog>
+<script>
+'use strict';
+const el=id=>document.getElementById(id),cards=[...document.querySelectorAll('article')];
+const review=document.body.dataset.mode==='review';
+const names=cards.map(c=>c.querySelector('b').textContent+' · '+c.querySelector('span').textContent);
+const axes=['构图与机位','材质与光线','字体与排版','色彩与氛围'];
+const choices=[];
+let main=-1;
+const note=el('note'),result=el('result'),zoom=el('zoom');
+if(review){
+ el('prompt').textContent='差距、要修改的位置以及复查标准';
+ note.placeholder='例如 F120 左侧高光比参考宽，收窄条形灯，再看 F110 到 F135 的反射是否连续。';
+}else{
+ note.placeholder='例如保留第一张的留白，把标题换成第二张的手写体。';
+ for(const axis of axes){
+  const label=document.createElement('label'),pick=document.createElement('select');
+  label.textContent=axis;
+  pick.add(new Option('沿用主方案',''));
+  names.forEach((t,i)=>pick.add(new Option(t,i)));
+  pick.onchange=update;label.append(pick);el('parts').append(label);choices.push(pick);
+ }
+}
+function update(){
+ const lines=[];
+ if(review){lines.push('审片 · '+names.join(' / '))}
+ else{
+  if(main>=0)lines.push('主方案选 '+names[main]);
+  choices.forEach((s,i)=>{if(s.value!==''&&Number(s.value)!==main)lines.push(axes[i]+'选 '+names[Number(s.value)])});
+ }
+ if(note.value.trim())lines.push(note.value.trim());
+ result.value=lines.join('\n');el('state').textContent='';
+ el('copy').disabled=review?!note.value.trim():!lines.length;
+}
+cards.forEach((c,i)=>{
+ c.querySelector('.photo').onclick=()=>{
+  const img=zoom.querySelector('img');img.src=c.querySelector('img').src;img.alt=names[i];zoom.showModal();
+ };
+ if(!review)c.querySelector('.pick').onclick=()=>{
+  main=main===i?-1:i;
+  cards.forEach((v,j)=>{
+   v.classList.toggle('selected',j===main);
+   const b=v.querySelector('.pick');b.textContent=j===main?'已选主方案':'用作主方案';b.setAttribute('aria-pressed',String(j===main));
+  });
+  update();
+ };
+});
+el('close').onclick=()=>zoom.close();note.oninput=update;
+el('copy').onclick=async()=>{
+ try{await navigator.clipboard.writeText(result.value);el('state').textContent='已复制'}
+ catch{result.focus();result.select();el('state').textContent='已选中，请手动复制'}
+};
+update();
+</script></body></html>
